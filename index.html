@@ -26,7 +26,7 @@ h1{margin:0;font-size:24px;font-weight:700;word-break:keep-all}
 .card{background:var(--card);border:2px solid transparent;border-radius:24px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 .card.done{border-color:var(--green);gap:12px}
 .top{display:flex;align-items:center;gap:14px}
-.ic{width:44px;height:44px;border-radius:50%;background:var(--sub);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ic{width:44px;height:44px;border-radius:50%;background:var(--sub);color:var(--green);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .done .ic{background:var(--green)}
 .name{flex-grow:1;font-size:20px;font-weight:700;word-break:keep-all}
 .at{font-size:14px;color:var(--green);font-weight:400}
@@ -40,23 +40,21 @@ h1{margin:0;font-size:24px;font-weight:700;word-break:keep-all}
 .mind b{font-size:13px;color:var(--green)}
 .mind span{line-height:1.6}
 .did{font-size:14px;color:var(--muted);line-height:1.6}
-.big{min-height:64px;border:none;border-radius:18px;background:var(--green);color:var(--ink);font-size:20px;font-weight:700}
+.big{min-height:64px;border:none;border-radius:18px;background:var(--green);color:var(--ink);font-size:20px;font-weight:700;padding:6px 8px}
+.big small{display:block;font-size:13px;font-weight:500}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid2 .big{font-size:18px}
-/* カレンダー */
-.cnt{font-size:14px;color:var(--muted)}
-.cnt b{font-size:22px;color:var(--green)}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.cal .wd{text-align:center;font-size:12px;color:var(--muted)}
-.cell{aspect-ratio:1;border-radius:10px;background:var(--sub);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
-.cell.on{background:var(--green);color:var(--ink);font-weight:700}
-.cell.today{box-shadow:inset 0 0 0 2px var(--soft)}
-.cell.future{background:transparent;color:transparent}
+/* 累計・継続（案1 タイル） */
+.tiles{display:flex;gap:12px}
+.tile{flex:1;background:var(--card);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.tile b{font-size:14px;color:var(--soft)}
+.tile span{font-size:15px;color:var(--muted)}
+.tile em{font-style:normal;font-size:40px;font-weight:700;color:var(--green);line-height:1.1}
 /* 下のタブ */
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;border-top:1px solid #27323A;background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;min-height:68px;border:none;background:transparent;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 nav button[aria-current]{color:var(--green);font-weight:700}
-/* メニューの編集（筋トレ） */
+/* メニューの編集 */
 .back{align-self:flex-start;min-height:44px;padding:0 4px;border:none;background:transparent;color:var(--green);font-weight:500}
 .lbl{font-size:14px;font-weight:700;color:var(--soft)}
 .row{display:flex;align-items:center;gap:4px;background:var(--card);border-radius:14px;padding:4px}
@@ -79,16 +77,16 @@ textarea{width:100%;height:96px;padding:12px 14px;border:1px solid var(--border)
   <div id="body" style="display:flex;flex-direction:column;gap:16px"></div>
 </main>
 
-<!-- 筋トレのメニューの編集 -->
+<!-- メニューの編集（どのタブも同じ画面） -->
 <main id="edit" hidden>
   <div style="display:flex;flex-direction:column;gap:4px">
     <button type="button" class="back" data-act="back">‹ もどる</button>
-    <h1>筋トレのメニュー</h1>
+    <h1 id="editTitle"></h1>
   </div>
   <div style="display:flex;flex-direction:column;gap:8px">
-    <span class="lbl">種目</span>
+    <span class="lbl" id="rowsLbl"></span>
     <div id="rows" style="display:flex;flex-direction:column;gap:8px"></div>
-    <button type="button" class="add" data-act="add">＋ 種目を足す</button>
+    <button type="button" class="add" data-act="add">＋ 足す</button>
   </div>
   <div style="display:flex;flex-direction:column;gap:6px">
     <label for="mindIn" class="lbl">意識すること（画面に出ます）</label>
@@ -102,17 +100,19 @@ textarea{width:100%;height:96px;padding:12px 14px;border:1px solid var(--border)
 <script>
 // ===== 設定 =====
 const S = 'width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-const TABS = [  // kind＝記録に書く種類の名前
+const TABS = [  // kind＝記録に書く種類の名前。name は画面の見出し（「・」の後ろで改行）
   { kind: 'ラジオ体操・スクワット', name: 'ラジオ体操・<wbr>スクワット', label: 'ラジオ・スクワット', icon: `<svg ${S}><circle cx="12" cy="4.5" r="2"/><path d="M4 4l8 4 8-4M12 8v6M8 21l4-7 4 7"/></svg>` },
   { kind: '筋トレ', name: '筋トレ', label: '筋トレ', icon: `<svg ${S}><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>` },
   { kind: '有酸素', name: '有酸素', label: '有酸素', icon: `<svg ${S}><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/></svg>` },
 ];
-const AERO = ['ランニング', 'スイミング', '室内', 'サイクリング'];
-// 筋トレの最初のメニュー（handoff.md 2-2 と Notion の個人ページ）
-const DEFAULT_MENU = { mind: '', items: [
-  { item: 'ダンベル（10kg）', amount: '左右10回 × 2' },
-  { item: 'キックバック（5kg）', amount: '左右10回 × 2' },
-  { item: '腹筋ローラー', amount: '10回 × 2' } ] };
+const PICK = '有酸素';  // このタブだけ「メニューの中から1つ押すと完了」
+// 最初のメニュー（筋トレは handoff.md 2-2 と Notion の個人ページ。わからない量は空欄）
+const it = (item, amount = '') => ({ item, amount });
+const DEFAULT_MENU = {
+  'ラジオ体操・スクワット': { mind: '', items: [it('ラジオ体操'), it('スクワット')] },
+  '筋トレ': { mind: '', items: [it('ダンベル（10kg）', '左右10回 × 2'), it('キックバック（5kg）', '左右10回 × 2'), it('腹筋ローラー', '10回 × 2')] },
+  '有酸素': { mind: '', items: [it('ランニング'), it('スイミング'), it('室内'), it('サイクリング')] },
+};
 const CHECK = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E1A14" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 const PEN = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>`;
 const ARROW = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C5CEC9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -128,8 +128,9 @@ function store(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); return true; }
   catch (e) { alert('この端末に保存できませんでした。プライベートブラウズだと保存できません。'); return false; }
 }
-let menu = load(KEY_MENU, null);
-if (!menu || !Array.isArray(menu.items)) menu = clone(DEFAULT_MENU);  // 形が違うときは最初のメニューに戻す
+let menu = load(KEY_MENU, {});
+if (Array.isArray(menu.items)) menu = { '筋トレ': menu };  // 前の版（筋トレだけ）の形を読みかえる
+TABS.forEach(t => { const m = menu[t.kind]; if (!m || !Array.isArray(m.items)) menu[t.kind] = clone(DEFAULT_MENU[t.kind]); });
 let log = load(KEY_LOG, []);  // 1回の完了＝1行（handoff.md 5-1 と同じ形）
 if (!Array.isArray(log)) log = [];
 
@@ -137,16 +138,30 @@ if (!Array.isArray(log)) log = [];
 const DAY = 864e5;
 const jst = d => new Date(d.getTime() + 9 * 3600e3);  // getUTC* で日本時間を読む
 const todayStr = () => jst(new Date()).toISOString().slice(0, 10);
+const ymd = ms => new Date(ms).toISOString().slice(0, 10);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 const alive = k => log.filter(r => r.kind === k && !r.canceled);
 const doneRow = k => { const t = todayStr(); return alive(k).filter(r => r.date === t).pop(); };
 const hhmm = ts => { const t = jst(new Date(ts)); return `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, '0')}`; };
+const line = x => [x.item, x.amount].filter(Boolean).join(' ');
+
+// ===== 累計・継続 =====
+function stats(k) {
+  const days = new Set(alive(k).map(r => r.date));
+  let t = Date.parse(todayStr() + 'T00:00:00Z');
+  if (!days.has(ymd(t))) t -= DAY;  // 今日まだなら、昨日までの連続を出す（今日は待つ）
+  let streak = 0;
+  while (days.has(ymd(t))) { streak++; t -= DAY; }
+  return `<div class="tiles">
+    <div class="tile"><b>累計</b><span><em>${days.size}</em> 日</span></div>
+    <div class="tile"><b>継続</b><span><em>${streak}</em> 日 連続</span></div>
+  </div>`;
+}
 
 // ===== カード（今日の分） =====
 function doneCard(tab, r) {
-  const k = tab.kind;
-  const what = k === '有酸素' ? `${esc(r.menu)}・` : '';
+  const what = tab.kind === PICK ? `${esc(r.menu)}・` : '';
   return `<section class="card done">
     <div class="top"><div class="ic">${CHECK}</div>
       <div class="name">${tab.name}<div class="at">${what}${hhmm(r.timestamp)} に完了</div></div>
@@ -155,34 +170,17 @@ function doneCard(tab, r) {
   </section>`;
 }
 function openCard(tab) {
-  const k = tab.kind, top = `<div class="top"><div class="ic" style="color:var(--green)">${tab.icon}</div><div class="name">${tab.name}</div>`;
-  if (k === '有酸素') return `<section class="card">${top}</div>
-    <div class="empty">やったものを1つ押すと完了です</div>
-    <div class="grid2">${AERO.map(a => `<button type="button" class="big" data-act="done" data-what="${a}">${a}</button>`).join('')}</div>
-  </section>`;
-  if (k === '筋トレ') return `<section class="card">${top}
-      <button type="button" class="ghost" data-act="edit" aria-label="筋トレのメニューを編集">${PEN}編集</button></div>
-    ${menu.items.length ? `<div class="items">${menu.items.map(i => `<div class="item"><span>${esc(i.item)}</span><span>${esc(i.amount)}</span></div>`).join('')}</div>`
-                        : `<div class="empty">種目はまだありません。「編集」で足せます。</div>`}
-    ${menu.mind ? `<div class="mind"><b>意識すること</b><span>${esc(menu.mind)}</span></div>` : ''}
-    <button type="button" class="big" data-act="done">筋トレ 完了</button>
-  </section>`;
-  return `<section class="card">${top}</div><button type="button" class="big" data-act="done">完了</button></section>`;
-}
-
-// ===== カレンダー（直近5週。やった日が緑） =====
-function calendar(k) {
-  const days = new Set(alive(k).map(r => r.date)), today = todayStr(), month = today.slice(0, 7);
-  const t = Date.parse(today + 'T00:00:00Z'), start = t - (((new Date(t).getUTCDay() + 6) % 7) + 28) * DAY;  // 4週前の月曜
-  const cells = Array.from({ length: 35 }, (_, i) => {
-    const d = new Date(start + i * DAY).toISOString().slice(0, 10);
-    const cls = d > today ? 'future' : (days.has(d) ? 'on' : '') + (d === today ? ' today' : '');
-    return `<div class="cell ${cls}">${Number(d.slice(8))}</div>`;
-  }).join('');
-  const n = [...days].filter(d => d.startsWith(month)).length;
+  const m = menu[tab.kind], pick = tab.kind === PICK;
+  const body = !m.items.length ? `<div class="empty">メニューはまだありません。「編集」で足せます。</div>`
+    : pick ? `<div class="empty">やったものを1つ押すと完了です</div>
+        <div class="grid2">${m.items.map((x, i) => `<button type="button" class="big" data-act="done" data-i="${i}">${esc(x.item)}${x.amount ? `<small>${esc(x.amount)}</small>` : ''}</button>`).join('')}</div>`
+    : `<div class="items">${m.items.map(x => `<div class="item"><span>${esc(x.item)}</span><span>${esc(x.amount)}</span></div>`).join('')}</div>`;
   return `<section class="card">
-    <div class="top"><div class="name" style="font-size:18px">続けた日</div><span class="cnt">今月 <b>${n}</b> 日</span></div>
-    <div class="cal">${[...'月火水木金土日'].map(w => `<div class="wd">${w}</div>`).join('')}${cells}</div>
+    <div class="top"><div class="ic">${tab.icon}</div><div class="name">${tab.name}</div>
+      <button type="button" class="ghost" data-act="edit" aria-label="メニューを編集">${PEN}編集</button></div>
+    ${body}
+    ${m.mind ? `<div class="mind"><b>意識すること</b><span>${esc(m.mind)}</span></div>` : ''}
+    ${pick ? '' : `<button type="button" class="big" data-act="done">完了</button>`}
   </section>`;
 }
 
@@ -192,19 +190,19 @@ function render() {
   const tab = TABS[cur], d = jst(new Date()), r = doneRow(tab.kind);
   $('title').innerHTML = tab.name;  // name は上の設定の固定文字だけ
   $('date').textContent = `${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${'日月火水木金土'[d.getUTCDay()]}）`;
-  $('body').innerHTML = (r ? doneCard(tab, r) : openCard(tab)) + calendar(tab.kind);
+  $('body').innerHTML = (r ? doneCard(tab, r) : openCard(tab)) + stats(tab.kind);
   $('tabs').innerHTML = TABS.map((x, i) => `<button type="button" data-tab="${i}" ${i === cur ? 'aria-current="page"' : ''}>${x.icon}${x.label}</button>`).join('');
 }
 function renderEdit() {
   const items = draft.items;
-  $('rows').innerHTML = items.map((it, i) => `<div class="row">
+  $('rows').innerHTML = items.map((x, i) => `<div class="row">
       <div class="mv">
         <button type="button" class="icon" data-act="up" data-i="${i}" aria-label="上へ" ${i === 0 ? 'disabled' : ''}>${ARROW('M6 15l6-6 6 6')}</button>
         <button type="button" class="icon" data-act="down" data-i="${i}" aria-label="下へ" ${i === items.length - 1 ? 'disabled' : ''}>${ARROW('M6 9l6 6 6-6')}</button>
       </div>
       <div class="fields">
-        <input data-i="${i}" data-f="item" value="${esc(it.item)}" placeholder="種目（例：スクワット）" aria-label="種目">
-        <input class="am" data-i="${i}" data-f="amount" value="${esc(it.amount)}" placeholder="量（例：10回 × 2）" aria-label="量">
+        <input data-i="${i}" data-f="item" value="${esc(x.item)}" placeholder="${TABS[cur].kind === PICK ? '種類（例：ランニング）' : '種目（例：スクワット）'}" aria-label="名前">
+        <input class="am" data-i="${i}" data-f="amount" value="${esc(x.amount)}" placeholder="量（例：10回 × 2、20分）" aria-label="量">
       </div>
       <button type="button" class="icon" data-act="del" data-i="${i}" aria-label="削除">${ARROW('M6 6l12 12M18 6L6 18')}</button>
     </div>`).join('');
@@ -218,31 +216,34 @@ function showEdit(on) {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tab) { cur = Number(b.dataset.tab); render(); window.scrollTo(0, 0); return; }
-  const k = TABS[cur].kind, i = Number(b.dataset.i), items = draft && draft.items;
+  const k = TABS[cur].kind, m = menu[k], i = Number(b.dataset.i), items = draft && draft.items;
   switch (b.dataset.act) {
-    case 'done': {  // 完了＝1行たす。筋トレはその時のメニュー、有酸素は選んだ種類を残す
-      const isGym = k === '筋トレ';
+    case 'done':  // 完了＝1行たす。その時のメニュー（有酸素は押したもの）と意識することを残す
       log.push({ timestamp: new Date().toISOString(), date: todayStr(), kind: k,
-        menu: isGym ? menu.items.map(x => [x.item, x.amount].filter(Boolean).join(' ')).join('／') : (b.dataset.what || ''),
-        mind: isGym ? menu.mind : '', canceled: '' });
+        menu: k === PICK ? line(m.items[i]) : m.items.map(line).join('／'),
+        mind: m.mind, canceled: '' });
       store(KEY_LOG, log); render(); break;
-    }
     case 'cancel':  // 取り消し＝行は消さずに canceled=1
       doneRow(k).canceled = 1; store(KEY_LOG, log); render(); break;
-    case 'edit': draft = clone(menu); renderEdit(); $('mindIn').value = draft.mind; showEdit(true); break;
+    case 'edit':
+      draft = clone(m); renderEdit();
+      $('editTitle').textContent = `${k}のメニュー`;
+      $('rowsLbl').textContent = k === PICK ? '選ぶもの（1つ押すと完了）' : '種目';
+      $('mindIn').value = draft.mind; showEdit(true); break;
     case 'up': [items[i - 1], items[i]] = [items[i], items[i - 1]]; renderEdit(); break;
     case 'down': [items[i + 1], items[i]] = [items[i], items[i + 1]]; renderEdit(); break;
     case 'del': items.splice(i, 1); renderEdit(); break;
     case 'add':
-      items.push({ item: '', amount: '' }); renderEdit();
+      items.push(it('')); renderEdit();
       $('rows').querySelector('.row:last-child input').focus(); break;
     case 'save': {
-      const next = { mind: draft.mind.trim(), items: draft.items.map(x => ({ item: x.item.trim(), amount: x.amount.trim() })).filter(x => x.item) };
+      const next = clone(menu);
+      next[k] = { mind: draft.mind.trim(), items: draft.items.map(x => it(x.item.trim(), x.amount.trim())).filter(x => x.item) };
       if (!store(KEY_MENU, next)) return;
       menu = next; draft = null; render(); showEdit(false); break;
     }
     case 'back':
-      if (JSON.stringify(draft) !== JSON.stringify(menu) && !confirm('保存せずにもどりますか？')) return;
+      if (JSON.stringify(draft) !== JSON.stringify(m) && !confirm('保存せずにもどりますか？')) return;
       draft = null; showEdit(false); break;
   }
 });
