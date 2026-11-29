@@ -127,12 +127,12 @@ textarea{width:100%;height:96px;padding:12px 14px;border:1px solid var(--line);b
 <main id="settings" hidden>
   <button type="button" class="back" data-act="close">‹ もどる</button>
   <h1 style="font-size:24px">スプシ連携の設定</h1>
-  <p class="empty">GAS の URL と合言葉は、この iPhone の中だけに保存します。</p>
+  <p class="empty">GAS の URL と合言葉は、この iPhone の中だけに保存します。つなぐと、スプシにある記録とメニューをこの端末にもどします。</p>
   <label class="lbl" for="gasUrl">GAS の URL</label>
   <input id="gasUrl" class="txt" type="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://script.google.com/macros/s/…/exec">
   <label class="lbl" for="gasKey">合言葉</label>
   <input id="gasKey" class="txt" type="password" autocomplete="off">
-  <button type="button" class="cta" data-act="saveCfg">保存して送る</button>
+  <button type="button" class="cta" data-act="saveCfg">保存してつなぐ</button>
   <p class="empty" id="cfgMsg"></p>
 </main>
 
@@ -269,12 +269,42 @@ function show(id) {  // 'view'（タブの画面）／'edit'／'settings'
 }
 
 // ===== スプシに送る（段階2）。送れなかった分は端末に残し、次に開いたときに送り直す =====
-let cfg = load(KEY_CFG, {}), menuDirty = load(KEY_DIRTY, true), syncing = false, again = false, syncErr = '';
+let cfg = load(KEY_CFG, {}), menuDirty = load(KEY_DIRTY, false), syncing = false, again = false, syncErr = '';
 const pending = () => log.filter(r => !r.sent).length + (menuDirty ? 1 : 0);
 function renderSync() {
   const n = pending(), el = $('sync');
   el.textContent = !cfg.url ? 'スプシ未連携（右上の設定から）' : n ? `スプシ未送信 ${n}件${syncErr ? '・' + syncErr : ''}` : '';
   el.hidden = !el.textContent;
+}
+// スプシから読み戻す。端末にない記録を足し、メニューは「この端末に未送信の変更がない」ときだけスプシのものにする
+async function restore() {
+  try {
+    const res = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: cfg.key, action: 'read' }) });
+    const j = await res.json();
+    if (!j.ok) return { ok: false, msg: /合言葉/.test(j.error || '') ? '合言葉がちがいます' : (j.error || '読み込みエラー') };
+    if (!Array.isArray(j.rows)) return { ok: false, msg: 'GAS が古いままです。新しいバージョンにしてください' };
+    const kinds = TABS.map(t => t.kind), have = new Map(log.map(r => [r.timestamp, r]));
+    let added = 0;
+    j.rows.forEach(r => {
+      if (!r || !r.timestamp || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || kinds.indexOf(r.kind) < 0) return;
+      const canceled = String(r.canceled).trim() === '1' ? 1 : '';
+      const mine = have.get(r.timestamp);
+      if (!mine) { log.push({ timestamp: r.timestamp, date: r.date, kind: r.kind, menu: r.menu || '', mind: r.mind || '', canceled, sent: true }); added++; }
+      else if (mine.sent) mine.canceled = canceled;  // 送り済みの行は、スプシの取り消し状態にそろえる
+    });
+    store(KEY_LOG, log);
+    const sm = j.menu && typeof j.menu === 'object' ? j.menu : {};
+    const hasMenu = kinds.some(k => sm[k] && Array.isArray(sm[k].items) && sm[k].items.length);
+    if (hasMenu && (load(KEY_MENU, null) === null || !menuDirty)) {
+      kinds.forEach(k => { if (sm[k] && Array.isArray(sm[k].items)) menu[k] = { mind: String(sm[k].mind || ''), items: sm[k].items.map(x => it(String(x.item), String(x.amount || ''))) }; });
+      store(KEY_MENU, menu); menuDirty = false; store(KEY_DIRTY, false);
+    }
+    render();
+    return { ok: true, added };
+  } catch (e) {
+    return { ok: false, msg: '読めませんでした（電波のよい所でもう一度）' };
+  }
 }
 async function sync() {
   if (!cfg.url || !cfg.key) return renderSync();
@@ -340,8 +370,12 @@ document.addEventListener('click', e => {
       if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { $('cfgMsg').textContent = 'URL は https://script.google.com/ で始まり /exec で終わる形です'; return; }
       if (!key) { $('cfgMsg').textContent = '合言葉を入れてください'; return; }
       cfg = { url, key }; if (!store(KEY_CFG, cfg)) return;
-      $('cfgMsg').textContent = '送っています…';
-      sync().then(() => { $('cfgMsg').textContent = pending() ? `送れませんでした（${syncErr}）` : 'スプシに送りました'; });
+      $('cfgMsg').textContent = 'スプシから読んでいます…';
+      restore().then(r => {
+        if (!r.ok) { $('cfgMsg').textContent = r.msg; return; }  // 読めないときは送らない（古い内容でスプシを上書きしないため）
+        $('cfgMsg').textContent = '送っています…';
+        return sync().then(() => { $('cfgMsg').textContent = (pending() ? `送れませんでした（${syncErr}）` : 'つながりました') + (r.added ? `。スプシから記録 ${r.added}件をもどしました` : ''); });
+      });
       break;
     }
   }
