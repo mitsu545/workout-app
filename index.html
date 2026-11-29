@@ -55,9 +55,11 @@ h1{margin:0;font-size:28px;font-weight:900;word-break:keep-all}
 .mind b{font-size:13px;color:var(--acc)}
 .mind span{line-height:1.6}
 .cta{min-height:64px;border:none;border-radius:var(--r);background:var(--acc);color:var(--ink);font-size:21px;font-weight:900;letter-spacing:1px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pick{min-height:64px;border:1.5px solid var(--acc);border-radius:16px;background:var(--sub);color:var(--text);font-size:17px;font-weight:900;padding:6px 8px}
-.pick small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.picks{display:flex;flex-direction:column;gap:10px}
+/* 有酸素：左に種類、右に編集で入れた中身（キロ数・メニュー） */
+.pick{min-height:60px;border:1.5px solid var(--acc);border-radius:16px;background:var(--sub);color:var(--text);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.pick b{font-size:17px;font-weight:900;white-space:nowrap}
+.pick span{font-size:15px;font-weight:500;color:var(--acc);text-align:right}
 /* 完了したカード */
 .card.done{border:1px solid var(--acc)}
 .done .ic{background:var(--acc);color:var(--ink);border-radius:50%}
@@ -198,7 +200,7 @@ function openCard(tab) {
   const m = menu[tab.kind], pick = tab.kind === PICK;
   const body = !m.items.length ? `<div class="empty">メニューはまだありません。「編集」で足せます。</div>`
     : pick ? `<div class="empty">やったものを1つ押すと完了</div>
-        <div class="grid2">${m.items.map((x, i) => `<button type="button" class="pick" data-act="done" data-i="${i}">${esc(x.item)}${x.amount ? `<small>${esc(x.amount)}</small>` : ''}</button>`).join('')}</div>`
+        <div class="picks">${m.items.map((x, i) => `<button type="button" class="pick" data-act="done" data-i="${i}"><b>${esc(x.item)}</b><span>${esc(x.amount)}</span></button>`).join('')}</div>`
     : `<div class="items">${m.items.map(x => `<div class="item"><span>${esc(x.item)}</span><span>${esc(x.amount)}</span></div>`).join('')}</div>`;
   return `<section class="card">
     <div class="top"><div class="ic">${tab.icon}</div><div class="name">今日のメニュー</div>
@@ -228,7 +230,7 @@ function renderEdit() {
       </div>
       <div class="fields">
         <input data-i="${i}" data-f="item" value="${esc(x.item)}" placeholder="${TABS[cur].kind === PICK ? '種類（例：ランニング）' : '種目（例：スクワット）'}" aria-label="名前">
-        <input class="am" data-i="${i}" data-f="amount" value="${esc(x.amount)}" placeholder="量（例：10回 × 2、20分）" aria-label="量">
+        <input class="am" data-i="${i}" data-f="amount" value="${esc(x.amount)}" placeholder="${TABS[cur].kind === PICK ? '中身（例：5km、踏み台昇降 20分）' : '量（例：10回 × 2）'}" aria-label="量">
       </div>
       <button type="button" class="icon" data-act="del" data-i="${i}" aria-label="削除">${ARROW('M6 6l12 12M18 6L6 18')}</button>
     </div>`).join('');
