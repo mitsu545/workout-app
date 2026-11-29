@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="3UP">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="theme-color" content="#0A0A0A">
+<title>3UP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* テイストA ネオン（黒×ライム） */
+:root{--bg:#0A0A0A;--card:#161616;--sub:#222222;--line:#2A2A2A;--text:#FFFFFF;--muted:#9A9A9A;--acc:#C6FF3D;--ink:#0A0A0A;--r:20px;--num:'Bebas Neue',sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans JP',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input,textarea{font-family:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,opacity .12s ease}
+button:active:not(:disabled){transform:scale(.97);opacity:.85}  /* 押した手ごたえ */
+[hidden]{display:none!important}
+main{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 96px);display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:28px;font-weight:900;word-break:keep-all}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.date{font-size:14px;color:var(--muted);white-space:nowrap}
+.hr{display:flex;align-items:center;gap:4px}
+.gear{width:44px;height:44px;border:none;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.sync{font-size:13px;color:#FFB547;margin-top:-6px}  /* スプシに送れていないときだけ出す */
+.txt{width:100%;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.lab{font-size:13px;font-weight:700;letter-spacing:1px;color:var(--muted)}
+/* 上：継続・累計（案2） */
+.hero{border:1px solid var(--acc);border-radius:var(--r);padding:16px 20px 14px;display:flex;flex-direction:column;gap:2px}
+.hero-row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.streak{display:flex;align-items:flex-end;gap:6px;color:var(--acc)}
+.streak.off{color:#555555}  /* 0日の日は火がついていない色 */
+.streak svg{margin-bottom:18px;flex-shrink:0}
+.big-num{font-family:var(--num);font-size:112px;line-height:.95}
+.unit{color:var(--text)}
+.unit{font-size:16px;font-weight:700;margin-bottom:14px;white-space:nowrap}
+.total{display:flex;flex-direction:column;align-items:flex-end;margin-bottom:14px}
+.total span:last-child{font-size:15px;font-weight:700;white-space:nowrap}
+.total b{font-family:var(--num);font-size:44px;font-weight:400;line-height:1}
+.cheer{font-size:14px;font-weight:700;color:var(--muted)}
+.cheer.ok{color:var(--acc)}
+/* カード */
+.card{background:var(--card);border-radius:var(--r);padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;align-items:center;gap:14px}
+.ic{width:44px;height:44px;border-radius:12px;background:var(--sub);color:var(--acc);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.name{flex-grow:1;font-size:20px;font-weight:900}
+.ghost{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.items{display:flex;flex-direction:column}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:none}
+.item span:first-child{font-weight:500}
+.item span:last-child{font-size:15px;color:var(--muted);text-align:right}
+.empty{font-size:14px;color:var(--muted)}
+.mind{background:var(--sub);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+.mind b{font-size:13px;color:var(--acc)}
+.mind span{line-height:1.6}
+.cta{min-height:64px;border:none;border-radius:var(--r);background:var(--acc);color:var(--ink);font-size:21px;font-weight:900;letter-spacing:1px}
+.picks{display:flex;flex-direction:column;gap:10px}
+/* 有酸素：左に種類、右に編集で入れた中身（キロ数・メニュー） */
+.pick{min-height:60px;border:1.5px solid var(--acc);border-radius:16px;background:var(--sub);color:var(--text);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.pick b{font-size:17px;font-weight:900;white-space:nowrap}
+.pick span{font-size:15px;font-weight:500;color:var(--acc);text-align:right}
+.pick.multi{flex-direction:column;align-items:flex-start;gap:4px;padding:12px 16px}  /* 中身が2行以上ならリストで出す */
+.pick.multi span{display:block;text-align:left;line-height:1.5}
+/* 完了したカード */
+.card.done{border:1px solid var(--acc)}
+.done .ic{background:var(--acc);color:var(--ink);border-radius:50%}
+.at{font-size:14px;font-weight:700;color:var(--acc)}
+.did{font-size:14px;color:var(--muted);line-height:1.6}
+.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}button{transition:none}}
+/* 下のタブ */
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-height:68px;border:none;background:transparent;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+nav button[aria-current]{color:var(--acc);font-weight:700}
+/* メニューの編集 */
+.back{align-self:flex-start;min-height:44px;padding:0 4px;border:none;background:transparent;color:var(--acc);font-weight:700}
+.lbl{font-size:14px;font-weight:700;color:var(--muted)}
+.row{display:flex;align-items:center;gap:4px;background:var(--card);border-radius:14px;padding:4px}
+.mv{display:flex;flex-direction:column}
+.icon{width:44px;height:44px;border:none;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.icon:disabled{opacity:.25}
+.fields{flex-grow:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.fields input{width:100%;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.fields input.am,.fields textarea.am{color:var(--muted)}
+.fields textarea.am{height:auto;min-height:40px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:16px;line-height:1.5}
+input:focus,textarea:focus{outline:none;border-color:var(--acc)}
+.add{min-height:52px;border-radius:14px;border:2px dashed var(--line);background:transparent;color:var(--acc);font-weight:700}
+textarea{width:100%;height:96px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);line-height:1.6;resize:none}
+</style>
+</head>
+<body>
+
+<!-- 3つのタブの画面（中身は JS で作る） -->
+<main id="view">
+  <div class="head"><h1 id="title"></h1><div class="hr"><span class="date" id="date"></span><button type="button" class="gear" data-act="settings" aria-label="スプシ連携の設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button></div></div>
+  <div class="sync" id="sync" hidden></div>
+  <div id="body" style="display:flex;flex-direction:column;gap:14px"></div>
+</main>
+
+<!-- メニューの編集（どのタブも同じ画面） -->
+<main id="edit" hidden>
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <button type="button" class="back" data-act="back">‹ もどる</button>
+    <h1 id="editTitle" style="font-size:24px"></h1>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <span class="lbl" id="rowsLbl"></span>
+    <div id="rows" style="display:flex;flex-direction:column;gap:8px"></div>
+    <button type="button" class="add" data-act="add">＋ 足す</button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <label for="mindIn" class="lbl">意識すること（画面に出ます）</label>
+    <textarea id="mindIn"></textarea>
+  </div>
+  <button type="button" class="cta" data-act="save">保存</button>
+</main>
+
+<!-- スプシ連携の設定（URL と合言葉はこの端末の中だけに保存。コードには書かない） -->
+<main id="settings" hidden>
+  <button type="button" class="back" data-act="close">‹ もどる</button>
+  <h1 style="font-size:24px">スプシ連携の設定</h1>
+  <p class="empty">GAS の URL と合言葉は、この iPhone の中だけに保存します。</p>
+  <label class="lbl" for="gasUrl">GAS の URL</label>
+  <input id="gasUrl" class="txt" type="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://script.google.com/macros/s/…/exec">
+  <label class="lbl" for="gasKey">合言葉</label>
+  <input id="gasKey" class="txt" type="password" autocomplete="off">
+  <button type="button" class="cta" data-act="saveCfg">保存して送る</button>
+  <p class="empty" id="cfgMsg"></p>
+</main>
+
+<nav id="tabs"></nav>
+
+<script>
+// ===== 設定 =====
+const S = 'width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const TABS = [  // kind＝記録に書く種類の名前。name は画面の見出し（「・」の後ろで改行）
+  { kind: 'ラジオ体操・スクワット', name: 'ラジオ体操・<wbr>スクワット', label: 'ラジオ・スクワット', icon: `<svg ${S}><circle cx="12" cy="4.5" r="2"/><path d="M4 4l8 4 8-4M12 8v6M8 21l4-7 4 7"/></svg>` },
+  { kind: '筋トレ', name: '筋トレ', label: '筋トレ', icon: `<svg ${S}><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>` },
+  { kind: '有酸素', name: '有酸素', label: '有酸素', icon: `<svg ${S}><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/></svg>` },
+];
+const PICK = '有酸素';  // このタブだけ「メニューの中から1つ押すと完了」
+// 最初のメニュー（筋トレは handoff.md 2-2 と Notion の個人ページ。わからない量は空欄）
+const it = (item, amount = '') => ({ item, amount });
+const DEFAULT_MENU = {
+  'ラジオ体操・スクワット': { mind: '', items: [it('ラジオ体操'), it('スクワット')] },
+  '筋トレ': { mind: '', items: [it('ダンベル（10kg）', '左右10回 × 2'), it('キックバック（5kg）', '左右10回 × 2'), it('腹筋ローラー', '10回 × 2')] },
+  '有酸素': { mind: '', items: [it('ランニング'), it('スイミング'), it('室内'), it('サイクリング')] },
+};
+const FLAME = `<svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c.6 3-1 4.6-2.6 6.3C7.8 10.5 6.5 12.3 6.5 15a5.5 5.5 0 0 0 11 0c0-2.2-1-3.8-2.2-5.1-.3 1.4-1 2.4-2 2.9.4-3.3-.4-6.6-1.3-10.3z"/></svg>`;
+const CHECK = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const PEN = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>`;
+const ARROW = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
+// ===== 端末の中に保存（段階1。段階2で GAS に置きかえる） =====
+const KEY_MENU = 'workout.menu', KEY_LOG = 'workout.log', KEY_CFG = 'workout.gas', KEY_DIRTY = 'workout.menuDirty';
+const clone = o => JSON.parse(JSON.stringify(o));
+function load(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
+  catch (e) { return fallback; }
+}
+function store(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+  catch (e) { alert('この端末に保存できませんでした。プライベートブラウズだと保存できません。'); return false; }
+}
+let menu = load(KEY_MENU, {});
+if (Array.isArray(menu.items)) menu = { '筋トレ': menu };  // 前の版（筋トレだけ）の形を読みかえる
+TABS.forEach(t => { const m = menu[t.kind]; if (!m || !Array.isArray(m.items)) menu[t.kind] = clone(DEFAULT_MENU[t.kind]); });
+let log = load(KEY_LOG, []);  // 1回の完了＝1行（handoff.md 5-1 と同じ形）
+if (!Array.isArray(log)) log = [];
+
+// ===== 日付（日本時間） =====
+const DAY = 864e5;
+const jst = d => new Date(d.getTime() + 9 * 3600e3);  // getUTC* で日本時間を読む
+const todayStr = () => jst(new Date()).toISOString().slice(0, 10);
+const ymd = ms => new Date(ms).toISOString().slice(0, 10);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+const alive = k => log.filter(r => r.kind === k && !r.canceled);
+const doneRow = k => { const t = todayStr(); return alive(k).filter(r => r.date === t).pop(); };
+const hhmm = ts => { const t = jst(new Date(ts)); return `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, '0')}`; };
+const line = x => [x.item, x.amount.replace(/\n/g, '／')].filter(Boolean).join(' ');  // 記録は1行にする
+
+// ===== 上：継続（主役）と累計 =====
+function hero(k, doneToday, pop) {
+  const days = new Set(alive(k).map(r => r.date));
+  let t = Date.parse(todayStr() + 'T00:00:00Z');
+  if (!days.has(ymd(t))) t -= DAY;  // 今日まだなら、昨日までの連続を出す（今日は待つ）
+  let streak = 0;
+  while (days.has(ymd(t))) { streak++; t -= DAY; }
+  // 責めない一言：0の日も「始めよう」。完了した日はほめる
+  const cheer = doneToday ? `<span class="cheer ok">今日の分 完了！ナイス</span>`
+    : streak ? `<span class="cheer">今日やれば ${streak + 1}日連続</span>`
+    : `<span class="cheer">今日から1日目を始めよう</span>`;
+  return `<section class="hero" aria-label="継続 ${streak}日、累計 ${days.size}日">
+    <div class="hero-row">
+      <div><span class="lab">STREAK ・ 継続</span>
+        <div class="streak${streak ? '' : ' off'}">${FLAME}<span class="big-num${pop ? ' pop' : ''}">${streak}</span><span class="unit">日 連続</span></div></div>
+      <div class="total"><span class="lab">TOTAL ・ 累計</span><span><b>${days.size}</b> 日</span></div>
+    </div>
+    ${cheer}
+  </section>`;
+}
+
+// ===== カード（今日の分） =====
+function doneCard(tab, r, pop) {
+  const what = tab.kind === PICK ? `${esc(r.menu)}・` : '';
+  return `<section class="card done">
+    <div class="top"><div class="ic${pop ? ' pop' : ''}">${CHECK}</div>
+      <div class="name">完了！<div class="at">${what}${hhmm(r.timestamp)}</div></div>
+      <button type="button" class="ghost" data-act="cancel">取り消す</button></div>
+    ${r.mind ? `<div class="did">意識したこと：${esc(r.mind)}</div>` : ''}
+  </section>`;
+}
+function openCard(tab) {
+  const m = menu[tab.kind], pick = tab.kind === PICK;
+  const body = !m.items.length ? `<div class="empty">メニューはまだありません。「編集」で足せます。</div>`
+    : pick ? `<div class="empty">やったものを1つ押すと完了</div>
+        <div class="picks">${m.items.map((x, i) => { const ls = x.amount.split('\n'); return ls.length > 1
+          ? `<button type="button" class="pick multi" data-act="done" data-i="${i}"><b>${esc(x.item)}</b>${ls.map(l => `<span>・${esc(l)}</span>`).join('')}</button>`
+          : `<button type="button" class="pick" data-act="done" data-i="${i}"><b>${esc(x.item)}</b><span>${esc(x.amount)}</span></button>`; }).join('')}</div>`
+    : `<div class="items">${m.items.map(x => `<div class="item"><span>${esc(x.item)}</span><span>${esc(x.amount)}</span></div>`).join('')}</div>`;
+  return `<section class="card">
+    <div class="top"><div class="ic">${tab.icon}</div><div class="name">今日のメニュー</div>
+      <button type="button" class="ghost" data-act="edit" aria-label="メニューを編集">${PEN}編集</button></div>
+    ${body}
+    ${m.mind ? `<div class="mind"><b>意識すること</b><span>${esc(m.mind)}</span></div>` : ''}
+    ${pick ? '' : `<button type="button" class="cta" data-act="done">${tab.kind === '筋トレ' ? '筋トレ 完了' : '完了'}</button>`}
+  </section>`;
+}
+
+// ===== 画面を作る =====
+let cur = 0, draft = null, justDone = false;
+function render() {
+  const tab = TABS[cur], d = jst(new Date()), r = doneRow(tab.kind), pop = justDone;
+  justDone = false;  // 完了を押した直後の1回だけ、はねる動きを出す
+  $('title').innerHTML = tab.name;  // name は上の設定の固定文字だけ
+  $('date').textContent = `${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${'日月火水木金土'[d.getUTCDay()]}）`;
+  $('body').innerHTML = hero(tab.kind, !!r, pop) + (r ? doneCard(tab, r, pop) : openCard(tab));
+  $('tabs').innerHTML = TABS.map((x, i) => `<button type="button" data-tab="${i}" ${i === cur ? 'aria-current="page"' : ''}>${x.icon}${x.label}</button>`).join('');
+}
+function renderEdit() {
+  const items = draft.items;
+  $('rows').innerHTML = items.map((x, i) => `<div class="row">
+      <div class="mv">
+        <button type="button" class="icon" data-act="up" data-i="${i}" aria-label="上へ" ${i === 0 ? 'disabled' : ''}>${ARROW('M6 15l6-6 6 6')}</button>
+        <button type="button" class="icon" data-act="down" data-i="${i}" aria-label="下へ" ${i === items.length - 1 ? 'disabled' : ''}>${ARROW('M6 9l6 6 6-6')}</button>
+      </div>
+      <div class="fields">
+        <input data-i="${i}" data-f="item" value="${esc(x.item)}" placeholder="${TABS[cur].kind === PICK ? '種類（例：ランニング）' : '種目（例：スクワット）'}" aria-label="名前">
+        ${TABS[cur].kind === PICK  // 有酸素は改行できる（1行＝リストの1つ）
+          ? `<textarea class="am" rows="${Math.max(2, x.amount.split('\n').length)}" data-i="${i}" data-f="amount" placeholder="中身（例：5km）。改行するとリストになります" aria-label="中身">${esc(x.amount)}</textarea>`
+          : `<input class="am" data-i="${i}" data-f="amount" value="${esc(x.amount)}" placeholder="量（例：10回 × 2）" aria-label="量">`}
+      </div>
+      <button type="button" class="icon" data-act="del" data-i="${i}" aria-label="削除">${ARROW('M6 6l12 12M18 6L6 18')}</button>
+    </div>`).join('');
+}
+function show(id) {  // 'view'（タブの画面）／'edit'／'settings'
+  ['view', 'edit', 'settings'].forEach(x => $(x).hidden = x !== id);
+  $('tabs').hidden = id !== 'view';
+  window.scrollTo(0, 0);
+}
+
+// ===== スプシに送る（段階2）。送れなかった分は端末に残し、次に開いたときに送り直す =====
+let cfg = load(KEY_CFG, {}), menuDirty = load(KEY_DIRTY, true), syncing = false, again = false, syncErr = '';
+const pending = () => log.filter(r => !r.sent).length + (menuDirty ? 1 : 0);
+function renderSync() {
+  const n = pending(), el = $('sync');
+  el.textContent = !cfg.url ? 'スプシ未連携（右上の設定から）' : n ? `スプシ未送信 ${n}件${syncErr ? '・' + syncErr : ''}` : '';
+  el.hidden = !el.textContent;
+}
+async function sync() {
+  if (!cfg.url || !cfg.key) return renderSync();
+  if (syncing) { again = true; return; }  // 送っている最中なら、終わってからもう1回
+  const rows = log.filter(r => !r.sent);
+  if (!rows.length && !menuDirty) { syncErr = ''; return renderSync(); }
+  syncing = true;
+  try {
+    const res = await fetch(cfg.url, {  // text/plain で送ると、GAS への事前確認（CORS）が要らない
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: cfg.key, rows, menu: menuDirty ? menu : null }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || '送信エラー');
+    rows.forEach(r => r.sent = true); store(KEY_LOG, log);
+    menuDirty = false; store(KEY_DIRTY, false);
+    syncErr = '';
+  } catch (e) {
+    syncErr = /合言葉/.test(e.message) ? '合言葉がちがいます' : '電波のよい所で開き直すと送ります';
+  }
+  syncing = false;
+  renderSync();
+  if (again) { again = false; sync(); }
+}
+
+// ===== ボタンの動き（まとめて受ける） =====
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { cur = Number(b.dataset.tab); render(); window.scrollTo(0, 0); return; }
+  const k = TABS[cur].kind, m = menu[k], i = Number(b.dataset.i), items = draft && draft.items;
+  switch (b.dataset.act) {
+    case 'done':  // 完了＝1行たす。その時のメニュー（有酸素は押したもの）と意識することを残す
+      log.push({ timestamp: new Date().toISOString(), date: todayStr(), kind: k,
+        menu: k === PICK ? line(m.items[i]) : m.items.map(line).join('／'),
+        mind: m.mind, canceled: '' });
+      store(KEY_LOG, log); justDone = true; render(); sync(); break;
+    case 'cancel':  // 取り消し＝行は消さずに canceled=1
+      { const row = doneRow(k); row.canceled = 1; row.sent = false; } store(KEY_LOG, log); render(); sync(); break;
+    case 'edit':
+      draft = clone(m); renderEdit();
+      $('editTitle').textContent = `${k}のメニュー`;
+      $('rowsLbl').textContent = k === PICK ? '選ぶもの（1つ押すと完了）' : '種目';
+      $('mindIn').value = draft.mind; show('edit'); break;
+    case 'up': [items[i - 1], items[i]] = [items[i], items[i - 1]]; renderEdit(); break;
+    case 'down': [items[i + 1], items[i]] = [items[i], items[i + 1]]; renderEdit(); break;
+    case 'del': items.splice(i, 1); renderEdit(); break;
+    case 'add':
+      items.push(it('')); renderEdit();
+      $('rows').querySelector('.row:last-child input').focus(); break;
+    case 'save': {
+      const next = clone(menu);
+      next[k] = { mind: draft.mind.trim(), items: draft.items.map(x => it(x.item.trim(), x.amount.split('\n').map(l => l.trim()).filter(Boolean).join('\n'))).filter(x => x.item) };
+      if (!store(KEY_MENU, next)) return;
+      menu = next; draft = null; menuDirty = true; store(KEY_DIRTY, true); render(); show('view'); sync(); break;
+    }
+    case 'back':
+      if (JSON.stringify(draft) !== JSON.stringify(m) && !confirm('保存せずにもどりますか？')) return;
+      draft = null; show('view'); break;
+    case 'settings':
+      $('gasUrl').value = cfg.url || ''; $('gasKey').value = cfg.key || ''; $('cfgMsg').textContent = ''; show('settings'); break;
+    case 'close': show('view'); break;
+    case 'saveCfg': {
+      const url = $('gasUrl').value.trim(), key = $('gasKey').value.trim();
+      if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { $('cfgMsg').textContent = 'URL は https://script.google.com/ で始まり /exec で終わる形です'; return; }
+      if (!key) { $('cfgMsg').textContent = '合言葉を入れてください'; return; }
+      cfg = { url, key }; if (!store(KEY_CFG, cfg)) return;
+      $('cfgMsg').textContent = '送っています…';
+      sync().then(() => { $('cfgMsg').textContent = pending() ? `送れませんでした（${syncErr}）` : 'スプシに送りました'; });
+      break;
+    }
+  }
+});
+// 入力はその場で下書きに入れる（画面を作り直さないのでキーボードが閉じない）
+document.addEventListener('input', e => {
+  const t = e.target; if (!draft) return;
+  if (t.id === 'mindIn') draft.mind = t.value;
+  else if (t.dataset.f) draft.items[Number(t.dataset.i)][t.dataset.f] = t.value;
+});
+// 日付が変わったあとに開き直したら、画面を作り直す
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (!$('view').hidden) render(); sync(); });
+
+render();
+sync();
+</script>
+</body>
+</html>
