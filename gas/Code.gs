@@ -1,7 +1,7 @@
 // 3UP（運動アプリ）の保存係
 // 置き場所：スプシ「運動アプリ_db」にひもづいた Apps Script に、このファイルの中身を丸ごと貼る
 // 合言葉はコードに書かない：Apps Script の「スクリプト プロパティ」に KEY という名前で入れる
-// アプリからは「1回の完了＝1行」と「メニュー」を受け取って書くだけ（読み出しはしない）
+// アプリから「1回の完了＝1行」と「メニュー」を受け取って書く。action:'read' のときだけ、運動ログとメニューを返す（iPhone のデータが消えたあとの復元用）
 
 const LOG = '運動ログ', MENU = 'メニュー設定';
 const LOG_HEAD = ['timestamp', 'date', 'kind', 'menu', 'mind', 'canceled'];
@@ -12,6 +12,7 @@ function doPost(e) {
     const req = JSON.parse(e.postData.contents);
     const key = PropertiesService.getScriptProperties().getProperty('KEY');
     if (!key || req.key !== key) return out_({ ok: false, error: '合言葉がちがいます' });
+    if (req.action === 'read') return out_({ ok: true, rows: readLogs_(), menu: readMenu_() });  // 読むだけ。書き込みはしない
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);  // 2回続けて押されても、書き込みがぶつからないように順番待ち
     try {
@@ -68,4 +69,28 @@ function writeMenu_(menu) {
   const last = sh.getLastRow();
   if (last > 1) sh.getRange(2, 1, last - 1, MENU_HEAD.length).clearContent();
   if (rows.length) sh.getRange(2, 1, rows.length, MENU_HEAD.length).setNumberFormat('@').setValues(rows);
+}
+
+// 運動ログを全部返す（全列を文字として）
+function readLogs_() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(LOG);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, LOG_HEAD.length).getValues()
+    .map(r => { const o = {}; LOG_HEAD.forEach((h, i) => { o[h] = String(r[i]); }); return o; });
+}
+
+// メニュー設定を { 種類: { mind, items: [{order,item,amount}] } } の形で返す
+function readMenu_() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MENU);
+  if (!sh || sh.getLastRow() < 2) return {};
+  const out = {};
+  sh.getRange(2, 1, sh.getLastRow() - 1, MENU_HEAD.length).getValues().forEach(r => {
+    const kind = String(r[0]).trim();
+    if (!kind) return;
+    const m = out[kind] = out[kind] || { mind: '', items: [] };
+    if (String(r[4]) !== '' && !m.mind) m.mind = String(r[4]);
+    if (String(r[2]) !== '') m.items.push({ order: Number(r[1]) || 0, item: String(r[2]), amount: String(r[3]) });
+  });
+  Object.keys(out).forEach(k => out[k].items.sort((a, b) => a.order - b.order));
+  return out;
 }
