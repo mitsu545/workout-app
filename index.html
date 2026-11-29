@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="運動">
+<meta name="apple-mobile-web-app-title" content="3UP">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
 <meta name="theme-color" content="#0A0A0A">
-<title>運動</title>
+<title>3UP</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -24,6 +26,10 @@ main{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 24px)
 h1{margin:0;font-size:28px;font-weight:900;word-break:keep-all}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .date{font-size:14px;color:var(--muted);white-space:nowrap}
+.hr{display:flex;align-items:center;gap:4px}
+.gear{width:44px;height:44px;border:none;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.sync{font-size:13px;color:#FFB547;margin-top:-6px}  /* スプシに送れていないときだけ出す */
+.txt{width:100%;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .lab{font-size:13px;font-weight:700;letter-spacing:1px;color:var(--muted)}
 /* 上：継続・累計（案2） */
 .hero{border:1px solid var(--acc);border-radius:var(--r);padding:16px 20px 14px;display:flex;flex-direction:column;gap:2px}
@@ -94,7 +100,8 @@ textarea{width:100%;height:96px;padding:12px 14px;border:1px solid var(--line);b
 
 <!-- 3つのタブの画面（中身は JS で作る） -->
 <main id="view">
-  <div class="head"><h1 id="title"></h1><span class="date" id="date"></span></div>
+  <div class="head"><h1 id="title"></h1><div class="hr"><span class="date" id="date"></span><button type="button" class="gear" data-act="settings" aria-label="スプシ連携の設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button></div></div>
+  <div class="sync" id="sync" hidden></div>
   <div id="body" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
 
@@ -114,6 +121,19 @@ textarea{width:100%;height:96px;padding:12px 14px;border:1px solid var(--line);b
     <textarea id="mindIn"></textarea>
   </div>
   <button type="button" class="cta" data-act="save">保存</button>
+</main>
+
+<!-- スプシ連携の設定（URL と合言葉はこの端末の中だけに保存。コードには書かない） -->
+<main id="settings" hidden>
+  <button type="button" class="back" data-act="close">‹ もどる</button>
+  <h1 style="font-size:24px">スプシ連携の設定</h1>
+  <p class="empty">GAS の URL と合言葉は、この iPhone の中だけに保存します。</p>
+  <label class="lbl" for="gasUrl">GAS の URL</label>
+  <input id="gasUrl" class="txt" type="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://script.google.com/macros/s/…/exec">
+  <label class="lbl" for="gasKey">合言葉</label>
+  <input id="gasKey" class="txt" type="password" autocomplete="off">
+  <button type="button" class="cta" data-act="saveCfg">保存して送る</button>
+  <p class="empty" id="cfgMsg"></p>
 </main>
 
 <nav id="tabs"></nav>
@@ -140,7 +160,7 @@ const PEN = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke=
 const ARROW = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 // ===== 端末の中に保存（段階1。段階2で GAS に置きかえる） =====
-const KEY_MENU = 'workout.menu', KEY_LOG = 'workout.log';
+const KEY_MENU = 'workout.menu', KEY_LOG = 'workout.log', KEY_CFG = 'workout.gas', KEY_DIRTY = 'workout.menuDirty';
 const clone = o => JSON.parse(JSON.stringify(o));
 function load(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
@@ -242,9 +262,41 @@ function renderEdit() {
       <button type="button" class="icon" data-act="del" data-i="${i}" aria-label="削除">${ARROW('M6 6l12 12M18 6L6 18')}</button>
     </div>`).join('');
 }
-function showEdit(on) {
-  $('view').hidden = on; $('tabs').hidden = on; $('edit').hidden = !on;
+function show(id) {  // 'view'（タブの画面）／'edit'／'settings'
+  ['view', 'edit', 'settings'].forEach(x => $(x).hidden = x !== id);
+  $('tabs').hidden = id !== 'view';
   window.scrollTo(0, 0);
+}
+
+// ===== スプシに送る（段階2）。送れなかった分は端末に残し、次に開いたときに送り直す =====
+let cfg = load(KEY_CFG, {}), menuDirty = load(KEY_DIRTY, true), syncing = false, again = false, syncErr = '';
+const pending = () => log.filter(r => !r.sent).length + (menuDirty ? 1 : 0);
+function renderSync() {
+  const n = pending(), el = $('sync');
+  el.textContent = !cfg.url ? 'スプシ未連携（右上の設定から）' : n ? `スプシ未送信 ${n}件${syncErr ? '・' + syncErr : ''}` : '';
+  el.hidden = !el.textContent;
+}
+async function sync() {
+  if (!cfg.url || !cfg.key) return renderSync();
+  if (syncing) { again = true; return; }  // 送っている最中なら、終わってからもう1回
+  const rows = log.filter(r => !r.sent);
+  if (!rows.length && !menuDirty) { syncErr = ''; return renderSync(); }
+  syncing = true;
+  try {
+    const res = await fetch(cfg.url, {  // text/plain で送ると、GAS への事前確認（CORS）が要らない
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: cfg.key, rows, menu: menuDirty ? menu : null }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || '送信エラー');
+    rows.forEach(r => r.sent = true); store(KEY_LOG, log);
+    menuDirty = false; store(KEY_DIRTY, false);
+    syncErr = '';
+  } catch (e) {
+    syncErr = /合言葉/.test(e.message) ? '合言葉がちがいます' : '電波のよい所で開き直すと送ります';
+  }
+  syncing = false;
+  renderSync();
+  if (again) { again = false; sync(); }
 }
 
 // ===== ボタンの動き（まとめて受ける） =====
@@ -257,14 +309,14 @@ document.addEventListener('click', e => {
       log.push({ timestamp: new Date().toISOString(), date: todayStr(), kind: k,
         menu: k === PICK ? line(m.items[i]) : m.items.map(line).join('／'),
         mind: m.mind, canceled: '' });
-      store(KEY_LOG, log); justDone = true; render(); break;
+      store(KEY_LOG, log); justDone = true; render(); sync(); break;
     case 'cancel':  // 取り消し＝行は消さずに canceled=1
-      doneRow(k).canceled = 1; store(KEY_LOG, log); render(); break;
+      { const row = doneRow(k); row.canceled = 1; row.sent = false; } store(KEY_LOG, log); render(); sync(); break;
     case 'edit':
       draft = clone(m); renderEdit();
       $('editTitle').textContent = `${k}のメニュー`;
       $('rowsLbl').textContent = k === PICK ? '選ぶもの（1つ押すと完了）' : '種目';
-      $('mindIn').value = draft.mind; showEdit(true); break;
+      $('mindIn').value = draft.mind; show('edit'); break;
     case 'up': [items[i - 1], items[i]] = [items[i], items[i - 1]]; renderEdit(); break;
     case 'down': [items[i + 1], items[i]] = [items[i], items[i + 1]]; renderEdit(); break;
     case 'del': items.splice(i, 1); renderEdit(); break;
@@ -275,11 +327,23 @@ document.addEventListener('click', e => {
       const next = clone(menu);
       next[k] = { mind: draft.mind.trim(), items: draft.items.map(x => it(x.item.trim(), x.amount.split('\n').map(l => l.trim()).filter(Boolean).join('\n'))).filter(x => x.item) };
       if (!store(KEY_MENU, next)) return;
-      menu = next; draft = null; render(); showEdit(false); break;
+      menu = next; draft = null; menuDirty = true; store(KEY_DIRTY, true); render(); show('view'); sync(); break;
     }
     case 'back':
       if (JSON.stringify(draft) !== JSON.stringify(m) && !confirm('保存せずにもどりますか？')) return;
-      draft = null; showEdit(false); break;
+      draft = null; show('view'); break;
+    case 'settings':
+      $('gasUrl').value = cfg.url || ''; $('gasKey').value = cfg.key || ''; $('cfgMsg').textContent = ''; show('settings'); break;
+    case 'close': show('view'); break;
+    case 'saveCfg': {
+      const url = $('gasUrl').value.trim(), key = $('gasKey').value.trim();
+      if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { $('cfgMsg').textContent = 'URL は https://script.google.com/ で始まり /exec で終わる形です'; return; }
+      if (!key) { $('cfgMsg').textContent = '合言葉を入れてください'; return; }
+      cfg = { url, key }; if (!store(KEY_CFG, cfg)) return;
+      $('cfgMsg').textContent = '送っています…';
+      sync().then(() => { $('cfgMsg').textContent = pending() ? `送れませんでした（${syncErr}）` : 'スプシに送りました'; });
+      break;
+    }
   }
 });
 // 入力はその場で下書きに入れる（画面を作り直さないのでキーボードが閉じない）
@@ -289,9 +353,10 @@ document.addEventListener('input', e => {
   else if (t.dataset.f) draft.items[Number(t.dataset.i)][t.dataset.f] = t.value;
 });
 // 日付が変わったあとに開き直したら、画面を作り直す
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('view').hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (!$('view').hidden) render(); sync(); });
 
 render();
+sync();
 </script>
 </body>
 </html>
