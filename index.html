@@ -60,6 +60,8 @@ h1{margin:0;font-size:28px;font-weight:900;word-break:keep-all}
 .pick{min-height:60px;border:1.5px solid var(--acc);border-radius:16px;background:var(--sub);color:var(--text);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
 .pick b{font-size:17px;font-weight:900;white-space:nowrap}
 .pick span{font-size:15px;font-weight:500;color:var(--acc);text-align:right}
+.pick.multi{flex-direction:column;align-items:flex-start;gap:4px;padding:12px 16px}  /* 中身が2行以上ならリストで出す */
+.pick.multi span{display:block;text-align:left;line-height:1.5}
 /* 完了したカード */
 .card.done{border:1px solid var(--acc)}
 .done .ic{background:var(--acc);color:var(--ink);border-radius:50%}
@@ -81,7 +83,8 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 .icon:disabled{opacity:.25}
 .fields{flex-grow:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .fields input{width:100%;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.fields input.am{color:var(--muted)}
+.fields input.am,.fields textarea.am{color:var(--muted)}
+.fields textarea.am{height:auto;min-height:40px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:16px;line-height:1.5}
 input:focus,textarea:focus{outline:none;border-color:var(--acc)}
 .add{min-height:52px;border-radius:14px;border:2px dashed var(--line);background:transparent;color:var(--acc);font-weight:700}
 textarea{width:100%;height:96px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);line-height:1.6;resize:none}
@@ -163,7 +166,7 @@ const $ = id => document.getElementById(id);
 const alive = k => log.filter(r => r.kind === k && !r.canceled);
 const doneRow = k => { const t = todayStr(); return alive(k).filter(r => r.date === t).pop(); };
 const hhmm = ts => { const t = jst(new Date(ts)); return `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, '0')}`; };
-const line = x => [x.item, x.amount].filter(Boolean).join(' ');
+const line = x => [x.item, x.amount.replace(/\n/g, '／')].filter(Boolean).join(' ');  // 記録は1行にする
 
 // ===== 上：継続（主役）と累計 =====
 function hero(k, doneToday, pop) {
@@ -200,7 +203,9 @@ function openCard(tab) {
   const m = menu[tab.kind], pick = tab.kind === PICK;
   const body = !m.items.length ? `<div class="empty">メニューはまだありません。「編集」で足せます。</div>`
     : pick ? `<div class="empty">やったものを1つ押すと完了</div>
-        <div class="picks">${m.items.map((x, i) => `<button type="button" class="pick" data-act="done" data-i="${i}"><b>${esc(x.item)}</b><span>${esc(x.amount)}</span></button>`).join('')}</div>`
+        <div class="picks">${m.items.map((x, i) => { const ls = x.amount.split('\n'); return ls.length > 1
+          ? `<button type="button" class="pick multi" data-act="done" data-i="${i}"><b>${esc(x.item)}</b>${ls.map(l => `<span>・${esc(l)}</span>`).join('')}</button>`
+          : `<button type="button" class="pick" data-act="done" data-i="${i}"><b>${esc(x.item)}</b><span>${esc(x.amount)}</span></button>`; }).join('')}</div>`
     : `<div class="items">${m.items.map(x => `<div class="item"><span>${esc(x.item)}</span><span>${esc(x.amount)}</span></div>`).join('')}</div>`;
   return `<section class="card">
     <div class="top"><div class="ic">${tab.icon}</div><div class="name">今日のメニュー</div>
@@ -230,7 +235,9 @@ function renderEdit() {
       </div>
       <div class="fields">
         <input data-i="${i}" data-f="item" value="${esc(x.item)}" placeholder="${TABS[cur].kind === PICK ? '種類（例：ランニング）' : '種目（例：スクワット）'}" aria-label="名前">
-        <input class="am" data-i="${i}" data-f="amount" value="${esc(x.amount)}" placeholder="${TABS[cur].kind === PICK ? '中身（例：5km、踏み台昇降 20分）' : '量（例：10回 × 2）'}" aria-label="量">
+        ${TABS[cur].kind === PICK  // 有酸素は改行できる（1行＝リストの1つ）
+          ? `<textarea class="am" rows="${Math.max(2, x.amount.split('\n').length)}" data-i="${i}" data-f="amount" placeholder="中身（例：5km）。改行するとリストになります" aria-label="中身">${esc(x.amount)}</textarea>`
+          : `<input class="am" data-i="${i}" data-f="amount" value="${esc(x.amount)}" placeholder="量（例：10回 × 2）" aria-label="量">`}
       </div>
       <button type="button" class="icon" data-act="del" data-i="${i}" aria-label="削除">${ARROW('M6 6l12 12M18 6L6 18')}</button>
     </div>`).join('');
@@ -266,7 +273,7 @@ document.addEventListener('click', e => {
       $('rows').querySelector('.row:last-child input').focus(); break;
     case 'save': {
       const next = clone(menu);
-      next[k] = { mind: draft.mind.trim(), items: draft.items.map(x => it(x.item.trim(), x.amount.trim())).filter(x => x.item) };
+      next[k] = { mind: draft.mind.trim(), items: draft.items.map(x => it(x.item.trim(), x.amount.split('\n').map(l => l.trim()).filter(Boolean).join('\n'))).filter(x => x.item) };
       if (!store(KEY_MENU, next)) return;
       menu = next; draft = null; render(); showEdit(false); break;
     }
