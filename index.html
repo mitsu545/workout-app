@@ -66,6 +66,15 @@ h1{margin:0;font-size:28px;font-weight:900;word-break:keep-all}
 .pick{min-height:60px;border:1.5px solid var(--acc);border-radius:16px;background:var(--sub);color:var(--text);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
 .pick b{font-size:17px;font-weight:900;white-space:nowrap}
 .pick span{font-size:15px;font-weight:500;color:var(--acc);text-align:right}
+/* つけ忘れ（昨日・一昨日） */
+.lrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:56px;border-bottom:1px solid var(--line)}
+.lrow:last-child{border-bottom:none}
+.ld b{font-size:15px}
+.ld span{font-size:13px;color:var(--muted);margin-left:8px}
+.lok{font-size:14px;font-weight:700;color:var(--acc);flex-grow:1;text-align:right}
+.lbtn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-weight:700;font-size:14px}
+.lpicks{width:100%;display:flex;flex-direction:column;gap:8px;padding-bottom:12px}
+.lpicks .pick{min-height:48px}
 .pick.multi{flex-direction:column;align-items:flex-start;gap:4px;padding:12px 16px}  /* 中身が2行以上ならリストで出す */
 .pick.multi span{display:block;text-align:left;line-height:1.5}
 /* 完了したカード */
@@ -184,7 +193,7 @@ const ymd = ms => new Date(ms).toISOString().slice(0, 10);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 const alive = k => log.filter(r => r.kind === k && !r.canceled);
-const doneRow = k => { const t = todayStr(); return alive(k).filter(r => r.date === t).pop(); };
+const doneRow = (k, d = todayStr()) => alive(k).filter(r => r.date === d).pop();
 const hhmm = ts => { const t = jst(new Date(ts)); return `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, '0')}`; };
 const line = x => [x.item, x.amount.replace(/\n/g, '／')].filter(Boolean).join(' ');  // 記録は1行にする
 
@@ -236,6 +245,35 @@ function openCard(tab) {
   </section>`;
 }
 
+// ===== つけ忘れ：昨日・一昨日の分を、あとから記録できる（期限は2日前まで） =====
+const LATE_DAYS = 2;
+let openDay = '';  // 有酸素で、どの日の選択肢を開いているか
+function lateDays() {
+  const t = Date.parse(todayStr() + 'T00:00:00Z');
+  return Array.from({ length: LATE_DAYS }, (_, i) => ymd(t - (i + 1) * DAY));
+}
+function lateCard(tab) {
+  const k = tab.kind, m = menu[k], pick = k === PICK;
+  const rows = lateDays().map((d, i) => {
+    const r = doneRow(k, d), wd = '日月火水木金土'[new Date(Date.parse(d + 'T00:00:00Z')).getUTCDay()];
+    const label = `<div class="ld"><b>${Number(d.slice(5, 7))}/${Number(d.slice(8))}（${wd}）</b><span>${i === 0 ? '昨日' : '一昨日'}</span></div>`;
+    if (r) return `<div class="lrow">${label}<span class="lok">✓ ${pick && r.menu ? esc(r.menu) : '記録済み'}</span>
+      <button type="button" class="ghost" data-act="cancel" data-date="${d}">取り消す</button></div>`;
+    if (pick && openDay === d) return `<div class="lrow">${label}<button type="button" class="lbtn" data-act="late" data-date="${d}">とじる</button>
+      <div class="lpicks">${m.items.length ? m.items.map((x, j) => `<button type="button" class="pick" data-act="lateDone" data-date="${d}" data-i="${j}"><b>${esc(x.item)}</b><span>${esc(x.amount.split('\n')[0])}</span></button>`).join('') : '<div class="empty">メニューを足すと記録できます</div>'}</div></div>`;
+    return `<div class="lrow">${label}<button type="button" class="lbtn" data-act="late" data-date="${d}">記録する</button></div>`;
+  }).join('');
+  return `<section class="card"><div class="top"><div class="name" style="font-size:16px">つけ忘れ <span class="empty">（2日前まで）</span></div></div>${rows}</section>`;
+}
+
+// 記録を1行たす。date は記録する日、timestamp は押した時刻（つけ忘れでも同じ作り）
+function addLog(k, date, i, mind) {
+  const m = menu[k];
+  log.push({ timestamp: new Date().toISOString(), date, kind: k,
+    menu: k === PICK ? line(m.items[i]) : m.items.map(line).join('／'), mind, canceled: '' });
+  store(KEY_LOG, log);
+}
+
 // ===== 画面を作る =====
 let cur = 0, draft = null, justDone = false;
 function render() {
@@ -243,7 +281,7 @@ function render() {
   justDone = false;  // 完了を押した直後の1回だけ、はねる動きを出す
   $('title').innerHTML = tab.name;  // name は上の設定の固定文字だけ
   $('date').textContent = `${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${'日月火水木金土'[d.getUTCDay()]}）`;
-  $('body').innerHTML = hero(tab.kind, !!r, pop) + (r ? doneCard(tab, r, pop) : openCard(tab));
+  $('body').innerHTML = hero(tab.kind, !!r, pop) + (r ? doneCard(tab, r, pop) : openCard(tab)) + lateCard(tab);
   $('tabs').innerHTML = TABS.map((x, i) => `<button type="button" data-tab="${i}" ${i === cur ? 'aria-current="page"' : ''}>${x.icon}${x.label}</button>`).join('');
 }
 function renderEdit() {
@@ -332,16 +370,24 @@ async function sync() {
 // ===== ボタンの動き（まとめて受ける） =====
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tab) { cur = Number(b.dataset.tab); render(); window.scrollTo(0, 0); return; }
+  if (b.dataset.tab) { cur = Number(b.dataset.tab); openDay = ''; render(); window.scrollTo(0, 0); return; }
   const k = TABS[cur].kind, m = menu[k], i = Number(b.dataset.i), items = draft && draft.items;
   switch (b.dataset.act) {
     case 'done':  // 完了＝1行たす。その時のメニュー（有酸素は押したもの）と意識することを残す
-      log.push({ timestamp: new Date().toISOString(), date: todayStr(), kind: k,
-        menu: k === PICK ? line(m.items[i]) : m.items.map(line).join('／'),
-        mind: m.mind, canceled: '' });
-      store(KEY_LOG, log); justDone = true; render(); sync(); break;
-    case 'cancel':  // 取り消し＝行は消さずに canceled=1
-      { const row = doneRow(k); row.canceled = 1; row.sent = false; } store(KEY_LOG, log); render(); sync(); break;
+      addLog(k, todayStr(), i, m.mind);
+      justDone = true; render(); sync(); break;
+    case 'late':  // つけ忘れ。有酸素は選択肢を開き、それ以外はそのまま記録する
+      if (lateDays().indexOf(b.dataset.date) < 0) return;  // 2日前より前は受けつけない
+      if (k === PICK) { openDay = openDay === b.dataset.date ? '' : b.dataset.date; render(); break; }
+      addLog(k, b.dataset.date, 0, ''); render(); sync(); break;
+    case 'lateDone':
+      if (lateDays().indexOf(b.dataset.date) < 0) return;
+      addLog(k, b.dataset.date, i, ''); openDay = ''; render(); sync(); break;
+    case 'cancel': {  // 取り消し＝行は消さずに canceled=1（今日の分と、つけ忘れで足した分）
+      const row = doneRow(k, b.dataset.date || todayStr());
+      if (!row) return;
+      row.canceled = 1; row.sent = false; store(KEY_LOG, log); render(); sync(); break;
+    }
     case 'edit':
       draft = clone(m); renderEdit();
       $('editTitle').textContent = `${k}のメニュー`;
