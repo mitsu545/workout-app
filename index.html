@@ -350,14 +350,16 @@ async function sync() {
   const rows = log.filter(r => !r.sent);
   if (!rows.length && !menuDirty) { syncErr = ''; return renderSync(); }
   syncing = true;
+  // 送った時点の中身を覚えておく。送っている間に取り消しや編集があれば「未送信」のまま残す
+  const sent = rows.map(r => [r, r.canceled]), sentMenu = menuDirty ? JSON.stringify(menu) : null;
   try {
     const res = await fetch(cfg.url, {  // text/plain で送ると、GAS への事前確認（CORS）が要らない
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ key: cfg.key, rows, menu: menuDirty ? menu : null }) });
     const j = await res.json();
     if (!j.ok) throw new Error(j.error || '送信エラー');
-    rows.forEach(r => r.sent = true); store(KEY_LOG, log);
-    menuDirty = false; store(KEY_DIRTY, false);
+    sent.forEach(([r, canceled]) => { if (r.canceled === canceled) r.sent = true; }); store(KEY_LOG, log);
+    if (sentMenu !== null && JSON.stringify(menu) === sentMenu) { menuDirty = false; store(KEY_DIRTY, false); }
     syncErr = '';
   } catch (e) {
     syncErr = /合言葉/.test(e.message) ? '合言葉がちがいます' : '電波のよい所で開き直すと送ります';
