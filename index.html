@@ -150,8 +150,8 @@ textarea{width:100%;height:96px;padding:12px 14px;border:1px solid var(--line);b
 <script>
 // ===== 設定 =====
 const S = 'width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-const TABS = [  // kind＝記録に書く種類の名前。name は画面の見出し（「・」の後ろで改行）
-  { kind: 'ラジオ体操・スクワット', name: 'ラジオ体操・<wbr>スクワット', label: 'ラジオ・スクワット', icon: `<svg ${S}><circle cx="12" cy="4.5" r="2"/><path d="M4 4l8 4 8-4M12 8v6M8 21l4-7 4 7"/></svg>` },
+const TABS = [  // kind＝記録に書く種類の名前（スプシと過去の記録に使うので変えない）。name・label は画面に出す名前
+  { kind: 'ラジオ体操・スクワット', name: 'ラジオ体操', label: 'ラジオ体操', icon: `<svg ${S}><circle cx="12" cy="4.5" r="2"/><path d="M4 4l8 4 8-4M12 8v6M8 21l4-7 4 7"/></svg>` },
   { kind: '筋トレ', name: '筋トレ', label: '筋トレ', icon: `<svg ${S}><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>` },
   { kind: '有酸素', name: '有酸素', label: '有酸素', icon: `<svg ${S}><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/></svg>` },
 ];
@@ -392,7 +392,7 @@ document.addEventListener('click', e => {
     }
     case 'edit':
       draft = clone(m); renderEdit();
-      $('editTitle').textContent = `${k}のメニュー`;
+      $('editTitle').textContent = `${TABS[cur].label}のメニュー`;
       $('rowsLbl').textContent = k === PICK ? '選ぶもの（1つ押すと完了）' : '種目';
       $('mindIn').value = draft.mind; show('edit'); break;
     case 'up': [items[i - 1], items[i]] = [items[i], items[i - 1]]; renderEdit(); break;
